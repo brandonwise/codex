@@ -96,6 +96,7 @@ mod key_hint;
 mod line_truncation;
 pub mod live_wrap;
 mod markdown;
+mod markdown_local_links;
 mod markdown_render;
 mod markdown_stream;
 mod mention_codec;

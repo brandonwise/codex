@@ -5,6 +5,9 @@
 //! transcripts show the real file target (including normalized location suffixes) and can shorten
 //! absolute paths relative to a known working directory.
 
+use crate::markdown_local_links::decode_local_link_space_escapes;
+use crate::markdown_local_links::is_local_path_like_link;
+use crate::markdown_local_links::normalize_markdown_local_links;
 use crate::render::highlight::highlight_code_to_lines;
 use crate::render::line_utils::line_to_static;
 use crate::wrapping::RtOptions;
@@ -108,7 +111,8 @@ pub(crate) fn render_markdown_text_with_width_and_cwd(
 ) -> Text<'static> {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_STRIKETHROUGH);
-    let parser = Parser::new_ext(input, options);
+    let normalized_input = normalize_markdown_local_links(input);
+    let parser = Parser::new_ext(normalized_input.as_ref(), options);
     let mut w = Writer::new(parser, width, cwd);
     w.run();
     w.text
@@ -720,20 +724,6 @@ where
     }
 }
 
-fn is_local_path_like_link(dest_url: &str) -> bool {
-    dest_url.starts_with("file://")
-        || dest_url.starts_with('/')
-        || dest_url.starts_with("~/")
-        || dest_url.starts_with("./")
-        || dest_url.starts_with("../")
-        || dest_url.starts_with("\\\\")
-        || matches!(
-            dest_url.as_bytes(),
-            [drive, b':', separator, ..]
-                if drive.is_ascii_alphabetic() && matches!(separator, b'/' | b'\\')
-        )
-}
-
 /// Parse a local link target into normalized path text plus an optional location suffix.
 ///
 /// This accepts the path shapes Codex emits today: `file://` URLs, absolute and relative paths,
@@ -813,6 +803,8 @@ fn extract_colon_location_suffix(path_text: &str) -> Option<String> {
 /// If `~/...` cannot be expanded because the home directory is unavailable, the original text still
 /// goes through separator normalization and is returned as-is otherwise.
 fn expand_local_link_path(path_text: &str) -> String {
+    let decoded_path = decode_local_link_space_escapes(path_text);
+    let path_text = decoded_path.as_ref();
     // Expand `~/...` eagerly so home-relative links can participate in the same normalization and
     // cwd-relative shortening path as absolute links.
     if let Some(rest) = path_text.strip_prefix("~/")
@@ -849,7 +841,8 @@ fn file_url_to_local_path_text(url: &Url) -> Option<String> {
         path_text.remove(0);
     }
 
-    Some(normalize_local_link_path_text(&path_text))
+    let decoded_path = decode_local_link_space_escapes(&path_text);
+    Some(normalize_local_link_path_text(decoded_path.as_ref()))
 }
 
 /// Normalize local-path text into the transcript display form.

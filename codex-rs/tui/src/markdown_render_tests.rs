@@ -676,6 +676,28 @@ fn file_link_hides_destination() {
 }
 
 #[test]
+fn file_link_with_raw_spaces_renders_clickable_target() {
+    let text = render_markdown_text_for_cwd(
+        "[example.ts](/Volumes/Windows 11/My App/src/example.ts)",
+        Path::new("/Users/example/code/codex"),
+    );
+    let expected = Text::from(Line::from_iter(["/Volumes/Windows 11/My App/src/example.ts".cyan()]));
+    assert_eq!(text, expected);
+}
+
+#[test]
+fn file_link_with_percent_encoded_spaces_matches_raw_space_rendering() {
+    let cwd = Path::new("/Users/example/code/codex");
+    let raw_space =
+        render_markdown_text_for_cwd("[example.ts](/Volumes/Windows 11/My App/src/example.ts)", cwd);
+    let percent_encoded = render_markdown_text_for_cwd(
+        "[example.ts](/Volumes/Windows%2011/My%20App/src/example.ts)",
+        cwd,
+    );
+    assert_eq!(percent_encoded, raw_space);
+}
+
+#[test]
 fn file_link_appends_line_number_when_label_lacks_it() {
     let text = render_markdown_text_for_cwd(
         "[markdown_render.rs](/Users/example/code/codex/codex-rs/tui/src/markdown_render.rs:74)",
@@ -791,6 +813,27 @@ fn url_link_shows_destination() {
 fn markdown_render_file_link_snapshot() {
     let text = render_markdown_text_for_cwd(
         "See [markdown_render.rs:74](/Users/example/code/codex/codex-rs/tui/src/markdown_render.rs:74).",
+        Path::new("/Users/example/code/codex"),
+    );
+    let rendered = text
+        .lines
+        .iter()
+        .map(|l| {
+            l.spans
+                .iter()
+                .map(|s| s.content.clone())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    assert_snapshot!(rendered);
+}
+
+#[test]
+fn markdown_render_file_link_with_spaces_snapshot() {
+    let text = render_markdown_text_for_cwd(
+        "See [example.ts](/Volumes/Windows 11/My App/src/example.ts).",
         Path::new("/Users/example/code/codex"),
     );
     let rendered = text
